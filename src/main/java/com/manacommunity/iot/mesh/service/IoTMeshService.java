@@ -60,9 +60,9 @@ public class IoTMeshService {
     // ── Registry ──────────────────────────────────────────────────────────
 
     @Transactional
-    public IoTSensor registerSensor(RegisterSensorRequest req) {
+    public IoTSensor registerSensor(Long communityId, RegisterSensorRequest req) {
         IoTSensor sensor = IoTSensor.builder()
-                .communityId(req.communityId())
+                .communityId(communityId)
                 .sensorName(req.sensorName())
                 .sensorType(req.sensorType())
                 .location(req.location())
@@ -87,6 +87,18 @@ public class IoTMeshService {
             sensor.setPollingIntervalSeconds(req.pollingIntervalSeconds());
         }
         return sensorRepo.save(sensor);
+    }
+
+    public Long getSensorCommunityId(Long sensorId) {
+        return sensorRepo.findById(sensorId)
+                .map(IoTSensor::getCommunityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Sensor not found: " + sensorId));
+    }
+
+    public Long getAnomalyCommunityId(Long anomalyId) {
+        return anomalyRepo.findById(anomalyId)
+                .map(SensorAnomalyEvent::getCommunityId)
+                .orElseThrow(() -> new ResourceNotFoundException("Anomaly event not found: " + anomalyId));
     }
 
     public List<IoTSensor> getSensors(Long communityId, String type) {

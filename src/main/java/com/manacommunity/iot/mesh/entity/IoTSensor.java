@@ -46,6 +46,7 @@ public class IoTSensor {
     private int pollingIntervalSeconds = 300;
 
     @Column(name = "is_active", nullable = false)
+    @lombok.Builder.Default
     private boolean active = true;
 
     @Column(name = "last_reading", precision = 15, scale = 4)
@@ -55,5 +56,6 @@ public class IoTSensor {
     private Instant lastReadingAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
+    @lombok.Builder.Default
     private Instant createdAt = Instant.now();
 }

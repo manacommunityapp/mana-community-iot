@@ -46,5 +46,6 @@ public class SensorAnomalyEvent {
     private Long resolvedBy;
 
     @Column(name = "detected_at", nullable = false, updatable = false)
+    @lombok.Builder.Default
     private Instant detectedAt = Instant.now();
 }

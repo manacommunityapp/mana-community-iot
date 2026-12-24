@@ -1,5 +1,6 @@
 package com.manacommunity.iot.mesh.controller;
 
+import com.manacommunity.iot.security.IotAccessGuard;
 import com.manacommunity.iot.mesh.dto.IoTMeshDtos.*;
 import com.manacommunity.iot.mesh.entity.IoTSensor;
 import com.manacommunity.iot.mesh.entity.SensorAlertConfig;
@@ -30,21 +31,26 @@ public class IoTMeshController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long communityId,
             @RequestParam(required = false) String type) {
-        Long cid = (principal != null && principal.getCommunityId() != null)
-                ? principal.getCommunityId() : (communityId != null ? communityId : 1L);
+        Long cid = IotAccessGuard.resolveCommunityId(principal, communityId);
         return ResponseEntity.ok(ApiResponse.ok(iotService.getSensors(cid, type)));
     }
 
     @PostMapping("/sensors")
     public ResponseEntity<ApiResponse<IoTSensor>> registerSensor(
-            @RequestBody RegisterSensorRequest req) {
-        return ResponseEntity.ok(ApiResponse.ok(iotService.registerSensor(req)));
+            @RequestBody RegisterSensorRequest req,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        Long communityId = IotAccessGuard.resolveCommunityId(principal, req.communityId());
+        return ResponseEntity.ok(ApiResponse.ok(iotService.registerSensor(communityId, req)));
     }
 
     @PutMapping("/sensors/{sensorId}")
     public ResponseEntity<ApiResponse<IoTSensor>> updateSensor(
             @PathVariable Long sensorId,
-            @RequestBody RegisterSensorRequest req) {
+            @RequestBody RegisterSensorRequest req,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         return ResponseEntity.ok(ApiResponse.ok(iotService.updateSensor(sensorId, req)));
     }
 
@@ -53,27 +59,38 @@ public class IoTMeshController {
     @PostMapping("/sensors/{sensorId}/reading")
     public ResponseEntity<ApiResponse<TelemetryPoint>> ingestReading(
             @PathVariable Long sensorId,
-            @RequestBody IngestReadingRequest req) {
+            @RequestBody IngestReadingRequest req,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         TelemetryPoint point = iotService.ingestReading(sensorId, req.value(), req.readingAt(), req.quality());
         return ResponseEntity.ok(ApiResponse.ok(point));
     }
 
     @PostMapping("/sensors/{sensorId}/poll")
-    public ResponseEntity<ApiResponse<BigDecimal>> pollSensor(@PathVariable Long sensorId) {
+    public ResponseEntity<ApiResponse<BigDecimal>> pollSensor(
+            @PathVariable Long sensorId,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         return ResponseEntity.ok(ApiResponse.ok(iotService.pollSensor(sensorId)));
     }
 
     @GetMapping("/sensors/{sensorId}/trend")
     public ResponseEntity<ApiResponse<List<TelemetryPoint>>> getTrend(
             @PathVariable Long sensorId,
-            @RequestParam(defaultValue = "24") int hours) {
+            @RequestParam(defaultValue = "24") int hours,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         return ResponseEntity.ok(ApiResponse.ok(iotService.getTelemetryTrend(sensorId, hours)));
     }
 
     @GetMapping("/sensors/{sensorId}/aggregates")
     public ResponseEntity<ApiResponse<List<DailyAggregate>>> getAggregates(
             @PathVariable Long sensorId,
-            @RequestParam(defaultValue = "30") int days) {
+            @RequestParam(defaultValue = "30") int days,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         return ResponseEntity.ok(ApiResponse.ok(iotService.getDailyAggregates(sensorId, days)));
     }
 
@@ -82,7 +99,10 @@ public class IoTMeshController {
     @PostMapping("/sensors/{sensorId}/alert-configs")
     public ResponseEntity<ApiResponse<SensorAlertConfig>> configureAlert(
             @PathVariable Long sensorId,
-            @RequestBody AlertConfigRequest req) {
+            @RequestBody AlertConfigRequest req,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, iotService.getSensorCommunityId(sensorId), "sensor");
         return ResponseEntity.ok(ApiResponse.ok(iotService.configureAlert(sensorId, req)));
     }
 
@@ -92,18 +112,17 @@ public class IoTMeshController {
     public ResponseEntity<ApiResponse<List<SensorAnomalyEvent>>> getActiveAnomalies(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long communityId) {
-        Long cid = (principal != null && principal.getCommunityId() != null)
-                ? principal.getCommunityId() : (communityId != null ? communityId : 1L);
+        Long cid = IotAccessGuard.resolveCommunityId(principal, communityId);
         return ResponseEntity.ok(ApiResponse.ok(iotService.getActiveAnomalies(cid)));
     }
 
     @RequestMapping(value = "/anomalies/{anomalyId}/resolve", method = {RequestMethod.PUT, RequestMethod.POST})
     public ResponseEntity<ApiResponse<SensorAnomalyEvent>> resolveAnomaly(
             @PathVariable Long anomalyId,
-            @RequestParam(required = false) Long resolvedBy,
             @AuthenticationPrincipal UserPrincipal principal) {
-        Long resolverId = resolvedBy != null ? resolvedBy : (principal != null ? principal.getId() : 1L);
-        return ResponseEntity.ok(ApiResponse.ok(iotService.resolveAnomaly(anomalyId, resolverId)));
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, iotService.getAnomalyCommunityId(anomalyId), "anomaly");
+        return ResponseEntity.ok(ApiResponse.ok(iotService.resolveAnomaly(anomalyId, principal.getId())));
     }
 
     // ── Emergency ─────────────────────────────────────────────────────────
@@ -113,8 +132,8 @@ public class IoTMeshController {
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) Long communityId,
             @RequestBody EmergencyBroadcastRequest req) {
-        Long cid = (principal != null && principal.getCommunityId() != null)
-                ? principal.getCommunityId() : (communityId != null ? communityId : 1L);
+        IotAccessGuard.assertManager(principal);
+        Long cid = IotAccessGuard.resolveCommunityId(principal, communityId);
         iotService.broadcastEmergency(cid, req.message(), req.severity());
         return ResponseEntity.ok(ApiResponse.ok(null));
     }
