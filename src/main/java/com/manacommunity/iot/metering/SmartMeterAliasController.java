@@ -1,10 +1,9 @@
 package com.manacommunity.iot.metering;
 
-import com.manacommunity.common.user.model.AppUser;
+import com.manacommunity.iot.security.IotAccessGuard;
 import com.manacommunity.common.user.security.UserPrincipal;
 import com.manacommunity.iot.communitymeter.CommunitySmartMeter;
 import com.manacommunity.iot.communitymeter.CommunitySmartMeterService;
-import com.manacommunity.iot.service.LoggedInUserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,14 +19,13 @@ import java.util.stream.Collectors;
 public class SmartMeterAliasController {
 
     private final CommunitySmartMeterService smartMeterService;
-    private final LoggedInUserService loggedInUserService;
 
     @GetMapping("/unit/{unitId}")
     public ResponseEntity<?> getMetersForUnit(
             @PathVariable String unitId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : (principal.getCommunityId() != null ? principal.getCommunityId() : 1L);
+        Long communityId = IotAccessGuard.resolveCommunityId(principal, null);
+        IotAccessGuard.assertManagerOrOwnUnit(principal, unitId, null);
         List<CommunitySmartMeter> allMeters = smartMeterService.getMeters(communityId, unitId, null);
         return ResponseEntity.ok(allMeters);
     }
@@ -36,8 +34,8 @@ public class SmartMeterAliasController {
     public ResponseEntity<?> getConsumptionSummary(
             @PathVariable String unitId,
             @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : (principal.getCommunityId() != null ? principal.getCommunityId() : 1L);
+        Long communityId = IotAccessGuard.resolveCommunityId(principal, null);
+        IotAccessGuard.assertManagerOrOwnUnit(principal, unitId, null);
         List<CommunitySmartMeter> meters = smartMeterService.getMeters(communityId, unitId, null);
 
         Map<String, Object> summary = new LinkedHashMap<>();
@@ -68,10 +66,10 @@ public class SmartMeterAliasController {
             @PathVariable Long meterId,
             @RequestBody(required = false) Map<String, Object> body,
             @AuthenticationPrincipal UserPrincipal principal) {
-        AppUser user = loggedInUserService.resolve(principal);
-        Long communityId = user.getCommunity() != null ? user.getCommunity().getId() : (principal.getCommunityId() != null ? principal.getCommunityId() : 1L);
+        Long communityId = IotAccessGuard.resolveCommunityId(principal, null);
 
         CommunitySmartMeter meter = smartMeterService.getMeter(communityId, meterId);
+        IotAccessGuard.assertManagerOrOwnUnit(principal, meter.getFlatNumber(), null);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("meterId", meterId);

@@ -1,5 +1,7 @@
 package com.manacommunity.iot.devices.controller;
 
+import com.manacommunity.common.exception.UnauthorizedActionException;
+import com.manacommunity.iot.security.IotAccessGuard;
 import com.manacommunity.iot.devices.dto.SmartDeviceDtos.*;
 import com.manacommunity.iot.devices.service.SmartDeviceService;
 import com.manacommunity.common.dto.ApiResponse;
@@ -38,8 +40,12 @@ public class SmartDeviceController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<DeviceResponse>> getDevice(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(deviceService.getDevice(id)));
+    public ResponseEntity<ApiResponse<DeviceResponse>> getDevice(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        DeviceResponse device = deviceService.getDevice(id);
+        IotAccessGuard.assertSameCommunity(principal, device.communityId(), "device");
+        return ResponseEntity.ok(ApiResponse.ok(device));
     }
 
     @PostMapping
@@ -47,6 +53,7 @@ public class SmartDeviceController {
             @Valid @RequestBody RegisterDeviceRequest req,
             @AuthenticationPrincipal UserPrincipal principal) {
         assertFmOrAdmin(principal);
+        IotAccessGuard.resolveCommunityId(principal, req.communityId());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.ok(deviceService.registerDevice(req)));
     }
@@ -57,6 +64,7 @@ public class SmartDeviceController {
             @Valid @RequestBody RegisterDeviceRequest req,
             @AuthenticationPrincipal UserPrincipal principal) {
         assertFmOrAdmin(principal);
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         return ResponseEntity.ok(ApiResponse.ok(deviceService.updateDevice(id, req)));
     }
 
@@ -67,6 +75,7 @@ public class SmartDeviceController {
             @PathVariable Long id,
             @Valid @RequestBody ControlDeviceRequest req,
             @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         AppUser user = loggedInUserService.resolve(principal);
         String role = user.getRole() != null ? user.getRole() : "RESIDENT";
         DeviceControlResult result = deviceService.controlDevice(
@@ -83,7 +92,10 @@ public class SmartDeviceController {
     @GetMapping("/{id}/log")
     public ResponseEntity<ApiResponse<Page<DeviceControlLogResponse>>> getLog(
             @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal,
             @PageableDefault(size = 20) Pageable pageable) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         return ResponseEntity.ok(ApiResponse.ok(deviceService.getControlLog(id, pageable)));
     }
 
@@ -98,7 +110,11 @@ public class SmartDeviceController {
     // ── Heartbeat ─────────────────────────────────────────────────────────
 
     @PostMapping("/{id}/heartbeat")
-    public ResponseEntity<ApiResponse<Map<String, String>>> heartbeat(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> heartbeat(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertManager(principal);
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         deviceService.updateHeartbeat(id);
         return ResponseEntity.ok(ApiResponse.ok(Map.of("status", "ok")));
     }
@@ -110,6 +126,7 @@ public class SmartDeviceController {
             @PathVariable Long id,
             @Valid @RequestBody IssueOtpRequest req,
             @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         AppUser user = loggedInUserService.resolve(principal);
         int minutes = req.validMinutes() > 0 ? req.validMinutes() : 60;
         OtpResponse otp = deviceService.issueVisitorOtp(id, user.getId(), req.visitorName(), minutes);
@@ -119,7 +136,9 @@ public class SmartDeviceController {
     @PostMapping("/{id}/verify-otp")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> verifyOtp(
             @PathVariable Long id,
-            @Valid @RequestBody VerifyOtpRequest req) {
+            @Valid @RequestBody VerifyOtpRequest req,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        IotAccessGuard.assertSameCommunity(principal, deviceService.getDevice(id).communityId(), "device");
         boolean valid = deviceService.verifyAndUseOtp(id, req.otp());
         return ResponseEntity.ok(ApiResponse.ok(Map.of("valid", valid)));
     }
@@ -139,7 +158,7 @@ public class SmartDeviceController {
         AppUser user = loggedInUserService.resolve(principal);
         String role = user.getRole();
         if (!"FM".equals(role) && !"ADMIN".equals(role) && !"SUPER_ADMIN".equals(role)) {
-            throw new SecurityException("Only FM or ADMIN may manage devices");
+            throw new UnauthorizedActionException("Only FM or ADMIN may manage devices");
         }
     }
 }

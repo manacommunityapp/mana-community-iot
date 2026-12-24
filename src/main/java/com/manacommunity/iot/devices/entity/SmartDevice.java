@@ -46,6 +46,7 @@ public class SmartDevice {
     private String firmwareVersion;
 
     @Column(name = "is_online", nullable = false)
+    @lombok.Builder.Default
     private boolean online = true;
 
     @Column(name = "last_heartbeat")
@@ -55,5 +56,6 @@ public class SmartDevice {
     private String accessibleBy = "FM_ONLY";
 
     @Column(name = "created_at", nullable = false, updatable = false)
+    @lombok.Builder.Default
     private Instant createdAt = Instant.now();
 }

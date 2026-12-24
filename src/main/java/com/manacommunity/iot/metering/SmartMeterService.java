@@ -7,6 +7,13 @@ import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 public interface SmartMeterService {
+
+    /** Who a meter belongs to, for access checks. */
+    record MeterScope(Long communityId, String unitNumber, String blockName) {}
+
+    MeterScope getMeterScope(Long meterId);
+
+    MeterScope getMeterScopeBySerial(String meterSerialNumber);
     SmartMeterDto registerMeter(RegisterMeterRequest request);
     IngestTelemetryResult ingestTelemetry(IngestTelemetryRequest request);
     List<IngestTelemetryResult> ingestBatch(ModbusTelemetryBatchRequest request);

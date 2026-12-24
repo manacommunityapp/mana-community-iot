@@ -1,5 +1,6 @@
 package com.manacommunity.iot.devices.service;
 
+import com.manacommunity.common.exception.UnauthorizedActionException;
 import com.manacommunity.iot.devices.adapter.SmartDeviceApiAdapter;
 import com.manacommunity.iot.devices.dto.SmartDeviceDtos.*;
 import com.manacommunity.iot.devices.entity.DeviceControlLog;
@@ -165,7 +166,7 @@ public class SmartDeviceService {
         DeviceVisitorOtp otp = otpRepo.findById(otpId)
                 .orElseThrow(() -> new ResourceNotFoundException("OTP not found"));
         if (!otp.getIssuedBy().equals(residentId)) {
-            throw new SecurityException("Cannot revoke OTP issued by another resident");
+            throw new UnauthorizedActionException("Cannot revoke OTP issued by another resident");
         }
         otp.setRevoked(true);
         otpRepo.save(otp);
@@ -208,7 +209,7 @@ public class SmartDeviceService {
             default -> "ADMIN".equals(actorRole);
         };
         if (!permitted) {
-            throw new SecurityException("Actor role " + actorRole +
+            throw new UnauthorizedActionException("Actor role " + actorRole +
                     " cannot control device with accessibleBy=" + level);
         }
     }

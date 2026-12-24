@@ -36,6 +36,24 @@ public class SmartMeterServiceImpl implements SmartMeterService {
     private final SimpMessagingTemplate messagingTemplate;
 
     @Override
+    @Transactional(readOnly = true)
+    public MeterScope getMeterScope(Long meterId) {
+        return meterRepository.findById(meterId).map(this::toScope)
+                .orElseThrow(() -> new ResourceNotFoundException("SmartMeter", meterId));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MeterScope getMeterScopeBySerial(String meterSerialNumber) {
+        return meterRepository.findByMeterSerialNumber(meterSerialNumber).map(this::toScope)
+                .orElseThrow(() -> new IllegalArgumentException("Smart meter not registered: " + meterSerialNumber));
+    }
+
+    private MeterScope toScope(SmartMeter meter) {
+        return new MeterScope(meter.getCommunity().getId(), meter.getUnitNumber(), meter.getBlockName());
+    }
+
+    @Override
     @Transactional
     public SmartMeterDto registerMeter(RegisterMeterRequest request) {
         Community community = communityRepository.findById(request.getCommunityId())

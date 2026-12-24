@@ -1,5 +1,7 @@
 package com.manacommunity.iot;
 
+import org.springframework.context.annotation.Import;
+import com.manacommunity.common.exception.GlobalExceptionHandler;
 import com.manacommunity.common.util.SecurityErrorWriter;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -11,6 +13,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication
 @EnableScheduling
+@Import(GlobalExceptionHandler.class)
 @ComponentScan(basePackages = {
         "com.manacommunity.iot",
         "com.manacommunity.common.security"

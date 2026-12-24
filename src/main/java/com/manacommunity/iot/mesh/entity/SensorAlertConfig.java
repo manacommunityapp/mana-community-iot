@@ -36,5 +36,6 @@ public class SensorAlertConfig {
     private String notifyRoles = "FM,ADMIN";
 
     @Column(name = "is_active", nullable = false)
+    @lombok.Builder.Default
     private boolean active = true;
 }
