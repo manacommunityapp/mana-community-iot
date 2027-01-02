@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/api/v1/iot/metering")
+@RequestMapping({"/api/v1/iot/metering", "/api/v1/iot/meters", "/api/iot/meters"})
 @RequiredArgsConstructor
 public class SmartMeterController {
 

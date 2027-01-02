@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/devices")
+@RequestMapping({"/api/devices", "/api/v1/devices", "/api/smart-devices", "/api/v1/smart-devices"})
 @RequiredArgsConstructor
 public class SmartDeviceController {
 
@@ -31,7 +31,7 @@ public class SmartDeviceController {
 
     // ── Registry ──────────────────────────────────────────────────────────
 
-    @GetMapping
+    @GetMapping({"", "/my"})
     public ResponseEntity<ApiResponse<List<DeviceResponse>>> listDevices(
             @AuthenticationPrincipal UserPrincipal principal,
             @RequestParam(required = false) String type) {
